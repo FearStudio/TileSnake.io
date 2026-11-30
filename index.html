@@ -73,6 +73,39 @@ button:disabled{opacity:.55;cursor:wait}
 #guideCard p,#guideCard li{font-size:14px;line-height:1.6;opacity:.9}
 #guideCard ul{padding-left:22px;margin-top:5px}
 #guideClose{margin-top:14px}
+
+#win{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at center,rgba(24,12,44,.9),rgba(5,6,12,.97) 75%);opacity:0;transition:opacity .6s}
+#win.show{opacity:1}
+#winRays{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;pointer-events:none;background:repeating-conic-gradient(from 0deg,var(--wc,#ffd400) 0 6deg,transparent 6deg 18deg);opacity:.14;animation:winSpin 30s linear infinite;-webkit-mask-image:radial-gradient(circle,#000 0,transparent 42%);mask-image:radial-gradient(circle,#000 0,transparent 42%)}
+@keyframes winSpin{to{transform:rotate(360deg)}}
+#winBox{position:relative;text-align:center;padding:0 20px;width:100%;max-width:560px;box-sizing:border-box}
+#winFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#winFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#win.show #winFlash{animation:winFlash 1s ease-out forwards}
+@keyframes winFlash{0%{opacity:.95}100%{opacity:0}}
+#winTrophy{font-size:96px;line-height:1;opacity:0;transform:scale(0) rotate(-40deg);filter:drop-shadow(0 0 26px var(--wc,#ffd400))}
+#win.show #winTrophy{animation:winTrophy 1s cubic-bezier(.2,1.6,.4,1) .2s forwards,winFloat 3s ease-in-out 1.3s infinite}
+@keyframes winTrophy{to{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes winFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-10px) scale(1.06)}}
+#winTitle{font-size:clamp(44px,12vw,84px);font-weight:900;letter-spacing:4px;line-height:1.1;margin-top:6px;filter:drop-shadow(0 0 18px var(--wc,#ffd400))}
+#winTitle span{display:inline-block;opacity:0;transform:translateY(40px) scale(2.2);filter:blur(10px);background:linear-gradient(180deg,#fff,var(--wc,#ffd400));-webkit-background-clip:text;background-clip:text;color:transparent}
+#win.show #winTitle span{animation:winLetter .6s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes winLetter{to{opacity:1;transform:none;filter:blur(0)}}
+#winName{font-size:clamp(22px,6vw,34px);font-weight:800;letter-spacing:3px;margin-top:6px;color:var(--wc,#ffd400);text-shadow:0 0 18px var(--wc,#ffd400);opacity:0}
+#winSub{font-size:12px;letter-spacing:4px;opacity:0;margin-top:6px}
+#winPct{font-size:clamp(40px,10vw,64px);font-weight:900;margin-top:14px;color:#fff;text-shadow:0 0 22px var(--wc,#ffd400);opacity:0}
+#winStats{display:flex;justify-content:center;gap:12px;margin-top:16px;opacity:0}
+#winStats div{background:var(--panel);border:1px solid var(--wc,#ffd400);border-radius:12px;padding:8px 16px;min-width:78px}
+#winStats b{display:block;font-size:22px}
+#winStats span{font-size:10px;letter-spacing:2px;opacity:.7}
+#winBtns{margin-top:24px;opacity:0}
+#winAgain{width:auto;min-width:230px;padding:13px 28px}
+#win.show #winName{animation:winFade .6s ease 1.2s forwards}
+#win.show #winSub{animation:winFade .6s ease 1.5s forwards}
+#win.show #winPct{animation:winFade .5s ease 1.7s forwards}
+#win.show #winStats{animation:winFade .6s ease 2.4s forwards}
+#win.show #winBtns{animation:winFade .6s ease 3s forwards}
+@keyframes winFade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -134,6 +167,21 @@ button:disabled{opacity:.55;cursor:wait}
 <h3>Claim territory</h3><p>Leave your coloured territory, draw a loop, and return to your own land to claim the enclosed area. Your exposed trail is vulnerable—cross an opponent's trail to cut them, but avoid trails yourself.</p>
 <h3>Beacons / Towers</h3><p>Surround a beacon (tower) with your colour to capture it. Capturing a tower claims/floods territory around it. Captured towers can also fire their colour outward; watch for their recharge and firing rings.</p>
 <h3>Random perks</h3><ul><li><b style="color:#ffd400">» Speed:</b> boosts your movement speed temporarily.</li><li><b style="color:#00f0ff">◈ Shield:</b> gives you protection temporarily.</li></ul><p>Perks spawn around the map—move over one to collect it. Use boosts wisely while making risky territory runs.</p><button id="guideClose" class="alt">BACK TO MENU</button></div></div>
+
+<div id="win">
+<div id="winRays"></div>
+<div id="winBox">
+<div id="winTrophy">🏆</div>
+<div id="winTitle">VICTORY</div>
+<div id="winName"></div>
+<div id="winSub">100% OF THE MAP CONQUERED</div>
+<div id="winPct">0.0%</div>
+<div id="winStats"></div>
+<div id="winBtns"><button id="winAgain">PLAY AGAIN</button></div>
+</div>
+<canvas id="winFx"></canvas>
+<div id="winFlash"></div>
+</div>
 
 <script>
 // =====================================================
@@ -495,7 +543,7 @@ addEventListener('resize',rs);rs();
 
 // NETWORK
 const b64=s=>new Int8Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
-const tx=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
+const tx=o=>{if(winActive&&o.t!=='join')return;if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
 
 function menu(show,text){$('menu').style.display=show?'flex':'none';if(text!==undefined)$('res').innerHTML=text;}
 
@@ -541,11 +589,14 @@ function play(){
 function onMsg(m){
   if(m.t==='init'){
     me=m.id;room=m.room;inviteRoom='';joining=false;autoTries=0;reconnecting=false;retriedFull=false;kicked=false;
+    hideWin();matchStart=performance.now();
     setTailBrokenSound(false);prevTowers={};startGameMusic();saveRoom(room);own=b64(m.own);trl=b64(m.trl);P={};popups=[];$('feed').innerHTML='';
     menu(false,'');updateCrazyGamesRoom();gp(1);console.log('[Game] Joined room:',room);
     if(pendingHomeInvite){pendingHomeInvite=false;copyInviteLink($('homeInvite')).catch(e=>{console.error('[Home invite]',e);$('homeInvite').textContent='INVITE LINK UNAVAILABLE';});}
   }else if(m.t==='s'){snap(m);}
+  else if(m.t==='win'){showWin(+m.id||0,m.name);}
   else if(m.t==='dead'){
+    if(winActive)return;
     setTailBrokenSound(false);stopGameMusic();gp(0);joining=false;
     try{if(CG&&CG.game&&CG.game.leftRoom)CG.game.leftRoom();}catch(e){}
     menu(true,'<b style="color:#ff2e88;font-size:20px">ELIMINATED</b>'+(m.by?' by '+m.by:'')+'<br>Territory '+m.area.toFixed(1)+'% · Kills '+m.kills);
@@ -584,6 +635,7 @@ function snap(m){
       while($('feed').children.length>4)$('feed').firstChild.remove();
     }else popups.push({x:(v.x+.5)*T,y:(v.y+.5)*T,txt:v.txt,col:v.col,life:1.2});
   }
+  const w=detectWinner();if(w)showWin(w);
 }
 
 // INPUT
@@ -646,6 +698,174 @@ $('homeInvite').onclick=async()=>{
     btn.textContent='INVITE LINK UNAVAILABLE';
     setTimeout(()=>{btn.textContent='COPY INVITE LINK';},2000);
   }
+};
+
+// =====================================================
+// WIN SCREEN
+// =====================================================
+let winActive=false,winRAF=null,matchStart=performance.now();
+let wp=[],wRings=[],wLast=0,wNextFw=0,wT=0,wCol='#ffd400';
+const wfx=$('winFx'),wg=wfx.getContext('2d');
+
+function wResize(){
+  const d=devicePixelRatio||1;
+  wfx.width=innerWidth*d;wfx.height=innerHeight*d;
+  wg.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize',()=>{if(winActive)wResize();});
+
+function detectWinner(){
+  if(winActive)return 0;
+  for(const id in P){const p=P[id];if(p.a&&p.r>=1000)return +id;}
+  const c=new Uint16Array(13);
+  for(let i=0;i<own.length;i++)c[own[i]]++;
+  for(let id=1;id<=12;id++)if(c[id]===N*N)return id;
+  return 0;
+}
+
+function synthFanfare(){
+  const ctx=sfxAudio();if(!ctx)return;
+  const out=ctx.createGain();out.gain.value=Math.min(1,settings.sfxVolume/100*1.6);out.connect(ctx.destination);
+  const t=ctx.currentTime+.05;
+  [[523.25,0,.2],[659.25,.16,.2],[783.99,.32,.2],[1046.5,.48,.5]].forEach(n=>{
+    sfxTone(ctx,out,'triangle',n[0],n[0],t+n[1],n[2]+.25,.5);
+    sfxTone(ctx,out,'sine',n[0]*2,n[0]*2,t+n[1],n[2]+.15,.18);
+  });
+  [523.25,659.25,783.99,1046.5,1318.5].forEach(f=>{
+    sfxTone(ctx,out,'triangle',f,f,t+.95,1.8,.32);
+    sfxTone(ctx,out,'sine',f*2,f*2,t+.95,1.3,.12);
+  });
+  sfxTone(ctx,out,'square',130.8,65.4,t+.95,1,.25);
+}
+
+function synthPop(){
+  const ctx=sfxAudio();if(!ctx)return;
+  const out=ctx.createGain();out.gain.value=Math.min(1,settings.sfxVolume/100*.9);out.connect(ctx.destination);
+  const t=ctx.currentTime;
+  sfxTone(ctx,out,'sine',900,110,t,.28,.4);
+  const len=Math.floor(ctx.sampleRate*.25),buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const ns=ctx.createBufferSource();ns.buffer=buf;
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1500;
+  const ng=ctx.createGain();ng.gain.value=.5;
+  ns.connect(hp);hp.connect(ng);ng.connect(out);ns.start(t);
+}
+
+function wBurst(x,y,col,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,s=60+Math.random()*280;
+    wp.push({k:'s',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:.55+Math.random()*.6,col,sz:1.5+Math.random()*2.5});
+  }
+  wRings.push({x,y,r:4,life:1,col,max:90+Math.random()*60});
+}
+
+function wCannon(side){
+  const W2=innerWidth,H2=innerHeight;
+  for(let i=0;i<80;i++){
+    const ang=-Math.PI/2+side*(.25+Math.random()*.55),sp=700+Math.random()*700;
+    wp.push({k:'c',x:side>0?10:W2-10,y:H2+10,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,rot:Math.random()*6,vr:(Math.random()-.5)*12,flip:Math.random()*6,vf:4+Math.random()*8,ph:Math.random()*6,w:6+Math.random()*7,h:4+Math.random()*8,col:Math.random()<.4?wCol:COLORS[Math.random()*COLORS.length|0]});
+  }
+}
+
+function wStep(now){
+  winRAF=requestAnimationFrame(wStep);
+  const dt=Math.min(.05,(now-wLast)/1000);wLast=now;wT+=dt;
+  const W2=innerWidth,H2=innerHeight;
+  wg.clearRect(0,0,W2,H2);
+
+  // percentage count-up
+  const k=Math.min(1,Math.max(0,(wT-.7)/1.6));
+  $('winPct').textContent=((1-Math.pow(1-k,3))*100).toFixed(1)+'%';
+
+  // fireworks
+  if(wT>.5&&wT>=wNextFw){
+    wNextFw=wT+.3+Math.random()*.55;
+    const col=Math.random()<.4?wCol:COLORS[Math.random()*COLORS.length|0];
+    wBurst(W2*(.12+Math.random()*.76),H2*(.12+Math.random()*.45),col,60);
+    synthPop();
+  }
+  // confetti rain
+  if(wT>1&&wp.length<700&&Math.random()<.7){
+    wp.push({k:'c',x:Math.random()*W2,y:-20,vx:(Math.random()-.5)*80,vy:60+Math.random()*120,rot:Math.random()*6,vr:(Math.random()-.5)*8,flip:Math.random()*6,vf:4+Math.random()*8,ph:Math.random()*6,w:6+Math.random()*7,h:4+Math.random()*8,col:Math.random()<.4?wCol:COLORS[Math.random()*COLORS.length|0]});
+  }
+
+  // shockwave / firework rings
+  for(const r of wRings){
+    r.r+=(r.max||1100)*dt*(r.max?1.6:1.4);r.life-=dt*(r.max?1.8:.9);
+    if(r.life<=0)continue;
+    wg.globalAlpha=Math.max(0,r.life);wg.strokeStyle=r.col;wg.lineWidth=r.max?2:6;
+    wg.beginPath();wg.arc(r.x,r.y,r.r,0,7);wg.stroke();
+  }
+  wRings=wRings.filter(r=>r.life>0);
+
+  // particles
+  for(const p of wp){
+    if(p.k==='s'){
+      p.vx*=1-1.6*dt;p.vy=p.vy*(1-1.6*dt)+160*dt;
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=p.decay*dt;
+      if(p.life<=0)continue;
+      wg.save();wg.globalCompositeOperation='lighter';wg.globalAlpha=Math.max(0,p.life);
+      wg.fillStyle=p.col;wg.shadowColor=p.col;wg.shadowBlur=10;
+      wg.beginPath();wg.arc(p.x,p.y,p.sz*p.life+.5,0,7);wg.fill();wg.restore();
+    }else{
+      p.vx*=1-1.1*dt;p.vy+=520*dt;if(p.vy>230)p.vy=230;
+      p.ph+=dt*6;p.x+=p.vx*dt+Math.sin(p.ph)*22*dt;p.y+=p.vy*dt;
+      p.rot+=p.vr*dt;p.flip+=p.vf*dt;
+      wg.save();wg.translate(p.x,p.y);wg.rotate(p.rot);wg.scale(1,Math.cos(p.flip));
+      wg.fillStyle=p.col;wg.fillRect(-p.w/2,-p.h/2,p.w,p.h);wg.restore();
+    }
+  }
+  wg.globalAlpha=1;
+  wp=wp.filter(p=>p.k==='s'?p.life>0:p.y<H2+40);
+}
+
+function showWin(id,nm){
+  if(winActive)return;
+  winActive=true;
+  const p=P[id]||{},isMe=id===me;
+  const col=COLORS[id-1]||'#ffd400';
+  const name=p.n||nm||'Player';
+  const secs=Math.max(0,Math.round((performance.now()-matchStart)/1000));
+  const mins=Math.floor(secs/60),ss=String(secs%60).padStart(2,'0');
+  wCol=col;
+
+  stopGameMusic();setTailBrokenSound(false);gp(0);
+
+  const el=$('win');
+  el.style.setProperty('--wc',col);
+  const title=isMe?'YOU WIN!':'VICTORY';
+  $('winTitle').innerHTML=[...title].map((c,i)=>'<span style="animation-delay:'+(.55+i*.07).toFixed(2)+'s">'+(c===' '?'&nbsp;':c)+'</span>').join('');
+  $('winName').textContent='★ '+name+' ★';
+  $('winPct').textContent='0.0%';
+  $('winStats').innerHTML='<div><b>'+(p.k||0)+'</b><span>KILLS</span></div><div><b>'+mins+':'+ss+'</b><span>TIME</span></div><div><b>100%</b><span>MAP</span></div>';
+
+  el.style.display='flex';
+  wResize();wp=[];wRings=[];wT=0;wNextFw=0;wLast=performance.now();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+
+  wRings.push({x:innerWidth/2,y:innerHeight/2,r:0,life:1,col});
+  wRings.push({x:innerWidth/2,y:innerHeight/2,r:0,life:.8,col:'#fff'});
+  wCannon(1);wCannon(-1);
+  synthFanfare();
+
+  if(winRAF)cancelAnimationFrame(winRAF);
+  winRAF=requestAnimationFrame(wStep);
+}
+
+function hideWin(){
+  if(!winActive&&$('win').style.display!=='flex')return;
+  winActive=false;
+  if(winRAF){cancelAnimationFrame(winRAF);winRAF=null;}
+  const el=$('win');
+  el.classList.remove('show');el.style.display='none';
+  wp=[];wRings=[];
+}
+
+$('winAgain').onclick=()=>{
+  hideWin();
+  room='';inviteRoom='';clearSaved();joining=false;
+  $('go').textContent='PLAY AGAIN';
+  showAd(play);
 };
 
 // RENDERING
