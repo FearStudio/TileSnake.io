@@ -63,7 +63,7 @@ const clean = n =>
   String(n || 'Player')
     .replace(/[^\w .-]/g, '')
     .trim()
-    .slice(0, 12) || 'Player';
+    .slice(0, 20) || 'Player';
 
 function Game(code, onEmpty) {
   const own = new Int8Array(N * N);
@@ -1585,7 +1585,19 @@ let pc = 0;
 
 const drop = c => rooms.delete(c);
 
-function pick(code, rejoin) {
+function pick(code, rejoin, privateRoom) {
+  // CrazyGames Instant Multiplayer: the party creator must receive a fresh private room.
+  if (privateRoom === true && !code) {
+    let privateCode;
+    do {
+      privateCode = 'f' + Math.random().toString(36).slice(2, 9);
+    } while (rooms.has(privateCode));
+    const privateGame = Game(privateCode, drop);
+    privateGame.pub = false;
+    rooms.set(privateCode, privateGame);
+    return privateGame;
+  }
+
   if (code && /^[A-Za-z0-9_-]{1,16}$/.test(code)) {
     let g = rooms.get(code);
 
@@ -1641,7 +1653,7 @@ wss.on('connection', ws => {
         return;
       }
 
-      const g = pick(m.room, m.rejoin === true);
+      const g = pick(m.room, m.rejoin === true, m.privateRoom === true);
 
       if (!g || !g.join(ws, m.name, m.sid)) {
         send(ws, { t: 'full' });

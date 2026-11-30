@@ -273,7 +273,7 @@ button:disabled{opacity:.55;cursor:wait}
 </div>
 
 <div id="menu"><div id="card"><h1>TILE SNAKE</h1><div class="sub">BY FEAR STUDIO</div><div id="res"></div>
-<input id="nm" maxlength="12" placeholder="Enter your name" autocomplete="off">
+<input id="nm" maxlength="20" placeholder="Enter your name" autocomplete="off">
 <div id="menuButtons"><button id="go">PLAY MULTIPLAYER</button><button id="shopBtn" disabled>SHOP 🔒 &nbsp; COMING SOON</button><button id="guideBtn" class="alt">GUIDE / CONTROLS</button></div>
 <button id="homeInvite" class="alt">COPY INVITE LINK</button>
 </div></div>
@@ -319,8 +319,19 @@ const WS_URL = QS.get('ws') || (['localhost','127.0.0.1',''].includes(location.h
 
 // CRAZYGAMES SDK
 const CG = window.CrazyGames && window.CrazyGames.SDK;
+let crazyGamesMuted = false;
+let crazyGamesSettingsReady = !CG;
+let crazyGamesUsername = '';
+let instantMultiplayer = false;
 const gp = s => { try { if (CG && CG.game) CG.game[s ? 'gameplayStart' : 'gameplayStop'](); } catch(e) {} };
-function showAd(cb) { try { if (!CG || !CG.ad) { cb(); return; } CG.ad.requestAd('midgame',{adStarted(){},adFinished:cb,adError:cb}); } catch(e) { cb(); } }
+function showAd(cb) {
+  let continued = false;
+  const continueOnce = () => { if (continued) return; continued = true; try { cb(); } catch (e) { console.error('[CrazyGames] Ad continuation error:', e); } };
+  try {
+    if (!CG || !CG.ad || typeof CG.ad.requestAd !== 'function') { continueOnce(); return; }
+    CG.ad.requestAd('midgame', { adStarted() { gp(0); }, adFinished: continueOnce, adError: continueOnce });
+  } catch (e) { console.warn('[CrazyGames] Ad unavailable:', e); continueOnce(); }
+}
 
 let inviteRoom = QS.get('roomId') || QS.get('room') || '';
 let room = '';
@@ -329,6 +340,48 @@ let reconnectingToInvite = false, joinListenerRegistered = false, pendingHomeInv
 function updateCrazyGamesRoom() { try { if (!CG || !CG.game || !room) return; CG.game.updateRoom({roomId:String(room),isJoinable:true,inviteParams:{roomId:String(room)}}); console.log('[CrazyGames] Room updated:',room); } catch(e) { console.error('[CrazyGames] updateRoom error:',e); } }
 
 async function inviteLink() { try { if (CG && CG.game && typeof CG.game.inviteLink === 'function') return await CG.game.inviteLink({roomId:String(room)}); } catch(e) { console.error('[CrazyGames] Invite link error:',e); } return location.origin+location.pathname+'?roomId='+encodeURIComponent(room); }
+
+function applyCrazyGamesMute(muted) {
+  crazyGamesSettingsReady = true;
+  crazyGamesMuted = !!muted;
+  try { introMusic.muted = crazyGamesMuted; } catch (e) {}
+  try { gameMusic.muted = crazyGamesMuted; } catch (e) {}
+  try { tailBrokenSound.muted = crazyGamesMuted; } catch (e) {}
+  try {
+    if (sfxCtx) {
+      if (crazyGamesMuted && sfxCtx.state === 'running') sfxCtx.suspend();
+      else if (!crazyGamesMuted && sfxCtx.state === 'suspended') sfxCtx.resume();
+    }
+  } catch (e) {}
+}
+
+function registerCrazyGamesSettingsListener() {
+  try {
+    crazyGamesSettingsReady = true;
+    if (!CG || !CG.game) return;
+    const current = CG.game.settings || {};
+    applyCrazyGamesMute(!!current.muteAudio);
+    if (typeof CG.game.addSettingsChangeListener === 'function') {
+      CG.game.addSettingsChangeListener(newSettings => {
+        if (newSettings && Object.prototype.hasOwnProperty.call(newSettings, 'muteAudio')) applyCrazyGamesMute(!!newSettings.muteAudio);
+      });
+    }
+  } catch (e) { console.warn('[CrazyGames] Settings integration error:', e); }
+}
+
+async function loadCrazyGamesUsername() {
+  try {
+    if (!CG || !CG.user || !CG.user.isUserAccountAvailable || typeof CG.user.getUser !== 'function') return '';
+    const user = await CG.user.getUser();
+    const username = user && typeof user.username === 'string' ? user.username.trim() : '';
+    if (username) {
+      crazyGamesUsername = username.slice(0, 20);
+      const field = $('nm');
+      if (field) { field.value = crazyGamesUsername; field.readOnly = true; field.setAttribute('aria-label', 'CrazyGames username'); }
+    }
+  } catch (e) { console.warn('[CrazyGames] Username unavailable; using guest name:', e); }
+  return crazyGamesUsername;
+}
 
 function registerCrazyGamesJoinListener() { try { if (!CG || !CG.game || typeof CG.game.addJoinRoomListener !== 'function' || joinListenerRegistered) return; joinListenerRegistered=true; CG.game.addJoinRoomListener(params=>{const nextRoom=params&&(params.roomId||params.room);if(!nextRoom)return;console.log('[CrazyGames] Invitation received:',nextRoom);inviteRoom=String(nextRoom);room='';joining=false;if(ws&&ws.readyState!==WebSocket.CLOSED){reconnectingToInvite=true;ws.close();}else play();});console.log('[CrazyGames] Join listener registered'); } catch(e) { console.error('[CrazyGames] Join listener error:',e); } }
 
@@ -354,7 +407,7 @@ introMusic.volume=0;
 let musicAllowed=false;
 
 function startMusic(){
-  if(!musicAllowed || musicStarted || musicStopRequested || settings.musicVolume===0)return;
+  if(!musicAllowed || musicStarted || musicStopRequested || settings.musicVolume===0 || crazyGamesMuted || (CG && !crazyGamesSettingsReady))return;
 
   introMusic.play().then(()=>{
     if(musicStopRequested){
@@ -371,6 +424,7 @@ function startMusic(){
       if(musicStopRequested)return;
       musicFadeProgress=Math.min(1,(now-startTime)/fadeDuration);
       introMusic.volume=(settings.musicVolume/100)*musicFadeProgress;
+  introMusic.muted=crazyGamesMuted;
       if(musicFadeProgress<1){
         musicAnimationFrame=requestAnimationFrame(fadeIn);
       }else{
@@ -398,6 +452,7 @@ function startMusic(){
 let sfxCtx=null;
 function sfxAudio(){
   try{
+    if(crazyGamesMuted || (CG && !crazyGamesSettingsReady))return null;
     if(!sfxCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;sfxCtx=new AC();}
     if(sfxCtx.state==='suspended')sfxCtx.resume();
     return sfxCtx;
@@ -477,6 +532,7 @@ function unlockSfx(){
   }
 }
 function playSfx(name,delay){
+  if(crazyGamesMuted || (CG && !crazyGamesSettingsReady))return;
   const pr=SFX_PRESETS[name];if(!pr)return;
   console.log('[SFX]',name);
   const el=sfxEl(pr);
@@ -518,7 +574,7 @@ function musicNote(t){
 }
 let musicMissing=false;
 gameMusic.querySelector('source').addEventListener('error',()=>{musicMissing=true;});
-function setGameMusicVolume(){gameMusic.volume=Math.min(1,Math.max(0,(settings.musicVolume/100)*gameMusicFade));}
+function setGameMusicVolume(){gameMusic.volume=Math.min(1,Math.max(0,(settings.musicVolume/100)*gameMusicFade));gameMusic.muted=crazyGamesMuted;}
 function startGameMusic(){
   gameStillWanted=true;
   if(musicMissing){
@@ -645,11 +701,13 @@ function applySettings(){
   $('musicVolume').value=settings.musicVolume;
 
   introMusic.volume=(settings.musicVolume/100)*musicFadeProgress;
+  introMusic.muted=crazyGamesMuted;
   setGameMusicVolume();
 
   $('sfxVolumeValue').textContent=settings.sfxVolume+'%';
   $('sfxVolume').value=settings.sfxVolume;
   tailBrokenSound.volume=settings.sfxVolume/100;
+  tailBrokenSound.muted=crazyGamesMuted;
 }
 
 function openSettings(){$('settings').style.display='flex';applySettings();}
@@ -683,11 +741,11 @@ let autoTries=0,reconnecting=false,retriedFull=false,kicked=false;
 function play(){
   if(joining)return;
   fadeOutMenuMusic();
-  const name=$('nm').value.trim()||'Player';
+  const name=crazyGamesUsername||$('nm').value.trim()||'Player';
   const go=()=>{
     const code=room||inviteRoom;
-    const saved=code?'':savedRoom();
-    tx({t:'join',name,room:code||saved,sid:getSid(),rejoin:!!(room&&!inviteRoom)||!!saved});
+    const saved=(code||instantMultiplayer)?'':savedRoom();
+    tx({t:'join',name,room:code||saved,sid:getSid(),rejoin:!!(room&&!inviteRoom)||!!saved,privateRoom:!!(instantMultiplayer&&!code)});
   };
   if(ws&&ws.readyState===WebSocket.OPEN){go();joining=true;return;}
   menu(true,'Connecting…');
@@ -807,6 +865,7 @@ $('sfxVolume').oninput=e=>{settings.sfxVolume=Math.min(99,Math.max(1,+e.target.v
 $('musicVolume').oninput=e=>{
   settings.musicVolume=+e.target.value;
   introMusic.volume=(settings.musicVolume/100)*musicFadeProgress;
+  introMusic.muted=crazyGamesMuted;
   setGameMusicVolume();
   saveSettings();
   applySettings();
@@ -1180,10 +1239,14 @@ function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000
         CG.game.getInviteParam('roomId'):null;
 
       inviteRoom=sdkRoom||QS.get('roomId')||QS.get('room')||'';
+      instantMultiplayer=!!CG.game.isInstantMultiplayer;
       registerCrazyGamesJoinListener();
+      registerCrazyGamesSettingsListener();
+      await loadCrazyGamesUsername();
     }
   }catch(e){
     console.error('[CrazyGames] SDK initialisation error:',e);
+    crazyGamesSettingsReady=true;
     inviteRoom=QS.get('roomId')||QS.get('room')||'';
   }
 
@@ -1194,8 +1257,9 @@ function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000
 
   await startClicked;
 
-  if(inviteRoom||(CG&&CG.game&&CG.game.isInstantMultiplayer))
-    play();
+  // One-click onboarding: the first Start click enters a live match directly.
+  // Invited and Instant Multiplayer players are routed into their intended room.
+  play();
 })();
 
 
