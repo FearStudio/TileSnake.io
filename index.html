@@ -947,7 +947,7 @@ function hideDefeat(){
 $('defeatAgain').onclick=()=>{
   hideDefeat();
   room='';inviteRoom='';clearSaved();joining=false;
-  if(ws){const old=ws;ws=null;old.close();}
+  if(ws){const old=ws;ws=null;old.onclose=old.onerror=old.onmessage=old.onopen=null;try{old.close();}catch(e){}}
   $('go').textContent='PLAY AGAIN';
   showAd(play);
 };
@@ -957,7 +957,7 @@ function returnToMainMenu(){
   hideWin();
   room='';inviteRoom='';clearSaved();joining=false;
   reconnecting=false;reconnectingToInvite=false;pendingHomeInvite=false;autoTries=0;
-  if(ws){const old=ws;ws=null;old.close();}
+  if(ws){const old=ws;ws=null;old.onclose=old.onerror=old.onmessage=old.onopen=null;try{old.close();}catch(e){}}
   stopGameMusic();
   setTailBrokenSound(false);
   gp(0);
