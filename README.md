@@ -3,8 +3,7 @@
 <p align="center">
 <strong>CLAIM. CONQUER. DOMINATE.</strong>
 <br />
-A neon-powered multiplayer territory battle.
-<br /><br />
+>
 <a href="https://tilesnake-io.artisk2309-e69.workers.dev/">🎮 PLAY TILE SNAKE</a>
 ·
 <a href="https://github.com/FearStudio/TileSnake.io/issues">🐛 REPORT A BUG</a>
