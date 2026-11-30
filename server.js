@@ -178,6 +178,7 @@ function Game(code, onEmpty) {
 
     let x = 0;
     let y = 0;
+    let found = false;
 
     for (let k = 0; k < 300; k++) {
       x = 4 + (Math.random() * (N - 8) | 0);
@@ -205,7 +206,49 @@ function Game(code, onEmpty) {
         ok = false;
       }
 
-      if (ok) break;
+      if (ok) {
+        found = true;
+        break;
+      }
+    }
+
+    // Bots must never spawn on claimed land or trails
+    if (!found && e.bot) {
+      const start = Math.random() * N * N | 0;
+
+      for (let n = 0; n < N * N && !found; n++) {
+        const c = (start + n) % (N * N);
+        const cx = c % N;
+        const cy = c / N | 0;
+
+        if (cx < 2 || cy < 2 || cx >= N - 2 || cy >= N - 2) continue;
+
+        let ok = true;
+
+        for (let dy = -1; dy <= 1 && ok; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const i = ix(cx + dx, cy + dy);
+
+            if (own[i] || trl[i]) {
+              ok = false;
+              break;
+            }
+          }
+        }
+
+        if (ok) {
+          x = cx;
+          y = cy;
+          found = true;
+        }
+      }
+
+      // No free land anywhere: stay dead and retry shortly
+      if (!found) {
+        e.alive = false;
+        e.respawn = 2;
+        return;
+      }
     }
 
     for (let dy = -1; dy <= 1; dy++) {
