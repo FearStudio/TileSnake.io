@@ -1054,9 +1054,17 @@ function hideWin(){
 }
 
 $('winAgain').onclick=()=>{
+  // Fully detach the finished match socket before starting a fresh round.
+  // Otherwise its asynchronous onclose callback can overwrite the new lobby state.
   hideWin();
   room='';inviteRoom='';clearSaved();joining=false;
-  if(ws){ws.close();ws=null;}
+  reconnecting=false;reconnectingToInvite=false;pendingHomeInvite=false;autoTries=0;
+  if(ws){
+    const old=ws;
+    ws=null;
+    old.onclose=old.onerror=old.onmessage=old.onopen=null;
+    try{old.close();}catch(e){}
+  }
   $('go').textContent='PLAY AGAIN';
   showAd(play);
 };
