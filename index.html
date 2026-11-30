@@ -130,7 +130,30 @@ button:disabled{opacity:.55;cursor:wait}
 #defeatBtns{margin-top:24px;opacity:0}
 #defeatAgain,#defeatMenu{width:min(100%,260px);min-width:0;padding:12px 20px;background:linear-gradient(90deg,#ff2e88,#ff7eb3)}
 #defeatMenu{margin-top:9px;background:transparent;color:#ff7eb3;border:1px solid #ff2e88;font-size:13px}
-@media(max-height:560px){#defeatBox{padding:8px 18px}#defeatSkull{font-size:54px}#defeatStats{margin-top:9px}#defeatBtns{margin-top:12px}}
+@media(max-height:560px){
+  #defeat{align-items:center;padding:4px 0;box-sizing:border-box}
+  #defeatBox{padding:8px 18px;max-height:calc(100dvh - 8px);overflow:hidden;transform:scale(.82);transform-origin:center center}
+  #defeatSkull{font-size:54px}
+  #defeatTitle{font-size:clamp(20px,7vw,38px);margin-top:2px}
+  #defeatBy{font-size:13px;margin-top:4px}
+  #defeatStats{margin-top:7px;gap:7px}
+  #defeatStats div{padding:5px 9px;min-width:58px}
+  #defeatStats b{font-size:17px}
+  #defeatBtns{margin-top:9px}
+  #defeatAgain,#defeatMenu{padding:8px 14px}
+}
+@media(max-height:360px){
+  #defeatBox{transform:scale(.62);padding:4px 12px}
+  #defeatSkull{font-size:44px}
+  #defeatStats{margin-top:4px}
+  #defeatBtns{margin-top:5px}
+}
+@media(max-height:180px){
+  #defeatBox{transform:scale(.34);padding:0 8px}
+  #defeatSkull{font-size:38px}
+  #defeatTitle{font-size:30px}
+  #defeatBy,#defeatStats,#defeatBtns{margin-top:2px}
+}
 #defeat::-webkit-scrollbar,#defeatBox::-webkit-scrollbar{display:none;width:0;height:0}
 #defeat,#defeat *{scrollbar-width:none}
 #defeat.show #defeatBy{animation:defeatFade .4s ease .55s forwards}
